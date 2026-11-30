@@ -6,6 +6,8 @@ The **Agentic Governance Platform (AGP)** answers a question every enterprise no
 
 AGP is a working, integrated answer — not slides. It is a self-hostable alternative to closed "agent control plane" products, built entirely on AWS and authenticated through **your own identity provider** — Microsoft Entra ID is the provider supported today, and additional providers are [roadmap](#roadmap). Users, agents, and tool servers are all first-class identities in *your* tenant; access between them is a standard Entra app-role assignment; fine-grained "which tool, with what arguments, under what conditions" is enforced with [AWS Cedar](https://www.cedarpolicy.com/). Nothing about identity is invented or held by the platform itself.
 
+> **Upgrade notice for v1.0.x deployments.** Versions 1.0.0 and 1.0.1 do not include tenant isolation on the access-grant routes: a signed-in user holding the operator role in one tenant could create or revoke access grants on another tenant's agent or MCP server. v2.0.0 adds that isolation and 1.0.x receives no update, so a self-hosted 1.0.x deployment stays exposed until it runs v2.0.0 or later. See [Upgrading from v1.0.x](#upgrading-from-v10x).
+
 ---
 
 ## What it does
@@ -117,7 +119,7 @@ All of this must exist **before** you configure the repo. A single AWS account i
 The list below is what the machine that runs the deploy needs; [Deploying](platform/control_plane/infrastructure/DEPLOYING.md) says which machine that is.
 
 - **AWS CLI v2 — and a recent one.** Not just any v2: the post-apply seed step in step 6 runs `aws agent-registry-control list-registries`, and AWS only split the Agent Registry into that service namespace on **2026-08-06** (`platform/control_plane/infrastructure/README.md` explains why there is still no Terraform resource for it). An older v2 does not have the command at all and answers `Invalid choice: 'agent-registry-control'`, which reads like a permissions or region problem and is neither. Check with `aws --version` and update if it is more than a few weeks old.
-- **Terraform 1.15.7** — the version the pipeline runs, pinned in `platform/control_plane/infrastructure/.terraform-version` (`main.tf` requires >= 1.15).
+- **Terraform 1.15.7** — pinned in `platform/control_plane/infrastructure/.terraform-version` (`main.tf` requires >= 1.15).
 - **Node.js and npm** — the deploy builds the frontend from Terraform outputs and syncs it to S3.
 - **Docker or [finch](https://runfinch.com/), running.** Not optional: the Langfuse module mirrors container images from Docker Hub into your own ECR *during* `terraform apply`, so the apply fails partway through without a container engine. The deploy resolves docker-or-finch automatically; `CONTAINER_ENGINE=finch` in the environment forces finch.
 - **`jq` and `python3`.**
@@ -253,6 +255,19 @@ Open the `frontend_url` from step 5, sign in through Microsoft Entra ID, and the
 Tearing a stack down is in [Deploying](platform/control_plane/infrastructure/DEPLOYING.md#teardown).
 
 > Deploy options, the Langfuse observability setup, and cross-account deployment are documented in [`platform/README.md`](platform/README.md).
+
+---
+
+## Upgrading from v1.0.x
+
+If you deployed v1.0.0 or v1.0.1, move to the latest release. Those versions are missing tenant isolation on the access-grant routes, so a tenant-scoped operator could create or revoke access grants on another tenant's agent or MCP server; v2.0.0 adds it on all four grant routes, with the checks that keep it in place. There is no updated 1.0.x.
+
+v2 updates the same stack in place: nothing is renamed or destroyed, and your CloudFront domain, Entra registrations, grants, registries and data stay as they are. It reads its settings from different files than v1, so two things come before the first v2 deploy:
+
+1. **Your settings** go in `env/<ENV_NAME>.tfvars`: copy `env/dev.tfvars.example` and fill it with the values you had in `terraform.tfvars` and `secrets.auto.tfvars`. Export the two secrets in your shell.
+2. **Your Terraform state** is named in `backend.<ENV_NAME>.config`. Without that file the deploy starts from an empty state instead of yours.
+
+Then run `scripts/deploy-full.sh`. [Deploying](platform/control_plane/infrastructure/DEPLOYING.md) has each step in full, under "Upgrading a v1.0.x stack".
 
 ---
 

@@ -66,6 +66,48 @@ The steps are also separate scripts under `scripts/ci/` (`build-image.sh`, `plan
 the first four need `AGP_BREAK_GLASS=1` in the environment, which `deploy-full.sh` sets for you. They are what a
 pipeline of your own would call, one job per script.
 
+## Upgrading a v1.0.x stack
+
+v2 updates a v1.0.x stack in place. Resource names and Terraform addresses are unchanged, so the apply
+updates what you have and adds what is new. Only the files the deploy reads have changed.
+
+1. **Before you pull v2**, if your state is still the local `terraform.tfstate`, note the stack's state
+   bucket: `terraform output -raw state_backend_bucket_name`.
+2. **Pull v2** into the same checkout.
+3. **Settings.** Copy `env/dev.tfvars.example` to `env/<ENV_NAME>.tfvars`, where `<ENV_NAME>` is the
+   `environment` your stack was deployed with (`dev` unless you changed it), and fill it with your values
+   from `terraform.tfvars` and `secrets.auto.tfvars`. Set `ephemeral = false` to keep your tables and
+   buckets protected, and `agp_api_url` to your API endpoint plus `/api/v1`. Move the two old files out of
+   this directory, since Terraform still auto-loads them, and export the two secrets instead.
+4. **State.** Write `backend.<ENV_NAME>.config` in this directory, naming the bucket and key that hold
+   your state:
+
+   ```hcl
+   bucket       = "<your state bucket>"
+   key          = "control-plane/terraform.tfstate"
+   region       = "us-east-1"
+   use_lockfile = "true"
+   encrypt      = "true"
+   ```
+
+   If your state was local, the bucket is the one from step 1, and you move the state into it once:
+   `terraform init -backend-config=backend.<ENV_NAME>.config -migrate-state`. Do not skip this step: with
+   no backend file the deploy script creates an empty state and tries to build the stack a second time.
+5. **Deploy** with `scripts/deploy-full.sh <ENV_NAME>`.
+
+The same apply moves Langfuse from v3 to v4 and ClickHouse to the 26.3 line; snapshot the Langfuse database
+first if you need its trace history. To read the plan before anything is applied, run the first two steps
+by hand and stop there:
+
+```bash
+export AGP_BREAK_GLASS=1
+REF=$(scripts/ci/build-image.sh <ENV_NAME> | tail -1)
+scripts/ci/plan.sh <ENV_NAME> --image "$REF"
+```
+
+This upgrade has not been run end to end against a 1.0.x stack. If the plan wants to destroy or replace a
+table, a bucket or a database, stop and find out why.
+
 ## Teardown
 
 ```bash
