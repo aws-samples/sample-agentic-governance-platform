@@ -2,6 +2,8 @@
 
 > An open-source, AWS-native control plane for governing AI agents across your enterprise — identity, access, policy, observability, and cost, all behind your own identity provider (currently Microsoft Entra ID).
 
+> **This repository is a sample.** It is provided for reference and is not intended for production use.
+
 The **Agentic Governance Platform (AGP)** answers a question every enterprise now faces: *as AI agents multiply across teams, clouds, and vendors, how do you see them all, control who can call what, and prove it to your security and compliance functions?*
 
 AGP is a working, integrated answer — not slides. It is a self-hostable alternative to closed "agent control plane" products, built entirely on AWS and authenticated through **your own identity provider** — Microsoft Entra ID is the provider supported today, and additional providers are [roadmap](#roadmap). Users, agents, and tool servers are all first-class identities in *your* tenant; access between them is a standard Entra app-role assignment; fine-grained "which tool, with what arguments, under what conditions" is enforced with [AWS Cedar](https://www.cedarpolicy.com/). Nothing about identity is invented or held by the platform itself.
